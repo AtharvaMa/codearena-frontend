@@ -11,24 +11,27 @@ const languageOptions = [
   { value: 'cpp', label: 'C++', monacoLang: 'cpp' },
 ];
 
-const defaultCode = {
+const defaultFallback = {
   java: `class Solution {
-    public int[] twoSum(int[] nums, int target) {
-        // Write your solution here
-        return new int[]{};
-    }
+    // Write your solution here
 }`,
   python: `class Solution:
-    def twoSum(self, nums, target):
-        # Write your solution here
-        return []`,
+    # Write your solution here
+    pass`,
   cpp: `class Solution {
 public:
-    vector<int> twoSum(vector<int>& nums, int target) {
-        // Write your solution here
-        return {};
-    }
+    // Write your solution here
 };`,
+};
+
+const getBoilerplate = (prob, lang) => {
+  if (!prob) return defaultFallback[lang] || '';
+  const map = {
+    java: prob.boilerplateJava,
+    python: prob.boilerplatePython,
+    cpp: prob.boilerplateCpp,
+  };
+  return map[lang] || defaultFallback[lang] || '';
 };
 
 const difficultyConfig = {
@@ -56,7 +59,7 @@ export default function ProblemDetailPage() {
   const [error, setError] = useState('');
 
   const [language, setLanguage] = useState('java');
-  const [code, setCode] = useState(defaultCode['java']);
+  const [code, setCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState(null);
 
@@ -66,8 +69,11 @@ export default function ProblemDetailPage() {
 
   const fetchProblem = async () => {
     try {
+      setLoading(true);
+      setResult(null);
       const data = await problemService.getProblemById(id);
       setProblem(data);
+      setCode(getBoilerplate(data, language));
     } catch (err) {
       setError('Failed to load problem. It may not exist.');
       console.error(err);
@@ -78,7 +84,7 @@ export default function ProblemDetailPage() {
 
   const handleLanguageChange = (newLang) => {
     setLanguage(newLang);
-    setCode(defaultCode[newLang] || '');
+    setCode(getBoilerplate(problem, newLang));
   };
 
   const handleSubmit = async () => {
