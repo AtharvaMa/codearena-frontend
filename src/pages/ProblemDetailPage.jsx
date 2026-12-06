@@ -11,27 +11,30 @@ const languageOptions = [
   { value: 'cpp', label: 'C++', monacoLang: 'cpp' },
 ];
 
-const defaultFallback = {
-  java: `class Solution {
-    // Write your solution here
-}`,
-  python: `class Solution:
-    # Write your solution here
-    pass`,
-  cpp: `class Solution {
-public:
-    // Write your solution here
-};`,
-};
+const starterTemplates = {
+  java: `import java.util.*;
 
-const getBoilerplate = (prob, lang) => {
-  if (!prob) return defaultFallback[lang] || '';
-  const map = {
-    java: prob.boilerplateJava,
-    python: prob.boilerplatePython,
-    cpp: prob.boilerplateCpp,
-  };
-  return map[lang] || defaultFallback[lang] || '';
+public class Main {
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+        // Read input and print output
+    }
+}`,
+  python: `import sys
+
+def main():
+    # Read input and print output
+    pass
+
+if __name__ == "__main__":
+    main()`,
+  cpp: `#include <iostream>
+using namespace std;
+
+int main() {
+    // Read input and print output
+    return 0;
+}`,
 };
 
 const difficultyConfig = {
@@ -73,7 +76,7 @@ export default function ProblemDetailPage() {
       setResult(null);
       const data = await problemService.getProblemById(id);
       setProblem(data);
-      setCode(getBoilerplate(data, language));
+      setCode(starterTemplates[language] || '');
     } catch (err) {
       setError('Failed to load problem. It may not exist.');
       console.error(err);
@@ -84,7 +87,7 @@ export default function ProblemDetailPage() {
 
   const handleLanguageChange = (newLang) => {
     setLanguage(newLang);
-    setCode(getBoilerplate(problem, newLang));
+    setCode(starterTemplates[newLang] || '');
   };
 
   const handleSubmit = async () => {
