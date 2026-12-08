@@ -1,11 +1,15 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { authService } from '../api/authService';
 
 export default function LoginPage() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [unverifiedEmail, setUnverifiedEmail] = useState('');
+  const [resending, setResending] = useState(false);
+  const [resendMessage, setResendMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -13,15 +17,35 @@ export default function LoginPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setUnverifiedEmail('');
+    setResendMessage('');
     setLoading(true);
 
     try {
       await login(username, password);
       navigate('/problems');
     } catch (err) {
-      setError(err.response?.data?.message || err.response?.data || 'Login failed. Check your credentials.');
+      const data = err.response?.data;
+      if (err.response?.status === 403 && data?.code === 'EMAIL_NOT_VERIFIED') {
+        setUnverifiedEmail(data.email || '');
+      }
+      setError(data?.message || data || 'Login failed. Check your credentials.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!unverifiedEmail) return;
+    setResending(true);
+    setResendMessage('');
+    try {
+      const data = await authService.resendVerification(unverifiedEmail);
+      setResendMessage(data?.message || 'Verification email sent. Please check your inbox.');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to resend verification email.');
+    } finally {
+      setResending(false);
     }
   };
 
@@ -38,7 +62,27 @@ export default function LoginPage() {
           {error && (
             <div className="alert alert-error" id="login-error">
               <span className="alert-icon">⚠️</span>
-              {error}
+              <div className="alert-content">
+                <span>{error}</span>
+                {unverifiedEmail && (
+                  <button
+                    type="button"
+                    onClick={handleResendVerification}
+                    disabled={resending}
+                    className="btn-inline-link"
+                    id="login-resend-btn"
+                  >
+                    {resending ? 'Sending verification email...' : `Resend verification email to ${unverifiedEmail}`}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {resendMessage && (
+            <div className="alert alert-success" id="login-resend-success">
+              <span className="alert-icon">✉️</span>
+              {resendMessage}
             </div>
           )}
 

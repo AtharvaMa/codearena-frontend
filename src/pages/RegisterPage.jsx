@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { authService } from '../api/authService';
 
 export default function RegisterPage() {
   const [name, setName] = useState('');
@@ -10,8 +11,10 @@ export default function RegisterPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [registeredEmail, setRegisteredEmail] = useState('');
+  const [resending, setResending] = useState(false);
+  const [resendMessage, setResendMessage] = useState('');
   const { register } = useAuth();
-  const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -30,14 +33,82 @@ export default function RegisterPage() {
     setLoading(true);
 
     try {
-      await register(name, username, email, password);
-      navigate('/login', { state: { registered: true } });
+      const data = await register(name, username, email, password);
+      setRegisteredEmail(data?.email || email.trim().toLowerCase());
     } catch (err) {
       setError(err.response?.data?.message || err.response?.data || 'Registration failed. Try again.');
     } finally {
       setLoading(false);
     }
   };
+
+  const handleResend = async () => {
+    if (!registeredEmail) return;
+    setResending(true);
+    setResendMessage('');
+    setError('');
+    try {
+      const data = await authService.resendVerification(registeredEmail);
+      setResendMessage(data?.message || 'Verification email resent. Please check your inbox.');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to resend verification email.');
+    } finally {
+      setResending(false);
+    }
+  };
+
+  if (registeredEmail) {
+    return (
+      <div className="auth-page">
+        <div className="auth-container">
+          <div className="auth-card">
+            <div className="auth-header">
+              <div className="auth-icon">📧</div>
+              <h1 className="auth-title">Verify Your Email</h1>
+              <p className="auth-subtitle">
+                We sent a verification link to <strong>{registeredEmail}</strong>
+              </p>
+            </div>
+
+            <div className="alert alert-info" id="register-verify-notice">
+              <span className="alert-icon">ℹ️</span>
+              Click the link in your email to activate your account before signing in.
+            </div>
+
+            {resendMessage && (
+              <div className="alert alert-success" id="register-resend-success">
+                <span className="alert-icon">✉️</span>
+                {resendMessage}
+              </div>
+            )}
+
+            {error && (
+              <div className="alert alert-error" id="register-resend-error">
+                <span className="alert-icon">⚠️</span>
+                {error}
+              </div>
+            )}
+
+            <div className="verify-actions">
+              <button
+                type="button"
+                onClick={handleResend}
+                disabled={resending}
+                className="btn btn-ghost btn-full"
+                id="register-resend-btn"
+              >
+                {resending ? 'Sending...' : 'Resend Verification Email'}
+              </button>
+
+              <Link to="/login" className="btn btn-primary btn-full" id="register-goto-login">
+                Go to Sign In
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="auth-page">
