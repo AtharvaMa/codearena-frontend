@@ -10,4 +10,9 @@ export const problemService = {
     const response = await api.get(`/problems/${id}`);
     return response.data;
   },
+
+  async createProblem(problemData) {
+    const response = await api.post('/problems', problemData);
+    return response.data;
+  },
 };

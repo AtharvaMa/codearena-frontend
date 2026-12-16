@@ -48,14 +48,19 @@ export default function ProblemsPage() {
   return (
     <div className="problems-page">
       <div className="problems-header">
-        <div className="problems-header-content">
-          <h1 className="page-title">
-            <span className="title-icon">📋</span>
-            Problem Set
-          </h1>
-          <p className="page-subtitle">
-            Choose a challenge and sharpen your skills
-          </p>
+        <div className="problems-header-top">
+          <div className="problems-header-content">
+            <h1 className="page-title">
+              <span className="title-icon">📋</span>
+              Problem Set
+            </h1>
+            <p className="page-subtitle">
+              Choose a challenge and sharpen your skills
+            </p>
+          </div>
+          <Link to="/problems/new" className="btn btn-primary" id="problems-create-btn">
+            + Submit Question
+          </Link>
         </div>
 
         <div className="filter-bar" id="difficulty-filter">

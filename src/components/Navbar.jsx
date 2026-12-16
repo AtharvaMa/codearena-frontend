@@ -22,6 +22,9 @@ export default function Navbar() {
           <Link to="/problems" className="nav-link" id="nav-problems">
             Problems
           </Link>
+          <Link to="/problems/new" className="nav-link" id="nav-submit-question">
+            + Submit Question
+          </Link>
           
           {isAuthenticated ? (
             <div className="nav-user-section">
