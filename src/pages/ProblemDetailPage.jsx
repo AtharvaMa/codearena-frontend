@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
 import { problemService } from '../api/problemService';
@@ -50,6 +50,7 @@ const verdictConfig = {
   MLE: { label: 'Memory Limit Exceeded', className: 'verdict-failed', icon: '💾' },
   CE: { label: 'Compilation Error', className: 'verdict-failed', icon: '🔴' },
   PENDING: { label: 'Pending...', className: 'verdict-pending', icon: '⏳' },
+  RUNNING: { label: 'Running...', className: 'verdict-pending', icon: '⚙️' },
 };
 
 export default function ProblemDetailPage() {
@@ -65,8 +66,19 @@ export default function ProblemDetailPage() {
   const [code, setCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState(null);
+  const isMountedRef = useRef(true);
+  const pollRunIdRef = useRef(0);
 
   useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      pollRunIdRef.current += 1;
+    };
+  }, []);
+
+  useEffect(() => {
+    pollRunIdRef.current += 1;
     fetchProblem();
   }, [id]);
 
@@ -90,27 +102,66 @@ export default function ProblemDetailPage() {
     setCode(starterTemplates[newLang] || '');
   };
 
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  const isInProgressVerdict = (verdict) => verdict === 'PENDING' || verdict === 'RUNNING';
+
   const handleSubmit = async () => {
     if (!isAuthenticated) {
       navigate('/login');
       return;
     }
 
+    const runId = ++pollRunIdRef.current;
     setSubmitting(true);
     setResult(null);
 
     try {
       // userId=1 is a placeholder — in production, decode from JWT
-      const submission = await submissionService.submitCode(id, 1, code, language);
-      setResult(submission);
+      const initial = await submissionService.submitCode(id, 1, code, language);
+      if (!isMountedRef.current || pollRunIdRef.current !== runId) return;
+      setResult(initial);
+
+      let current = initial;
+      const maxAttempts = 60; // ~48 seconds max
+      let attempts = 0;
+
+      while (
+        isInProgressVerdict(current?.verdict) &&
+        attempts < maxAttempts &&
+        isMountedRef.current &&
+        pollRunIdRef.current === runId
+      ) {
+        await sleep(800);
+        if (!isMountedRef.current || pollRunIdRef.current !== runId) return;
+        current = await submissionService.getSubmissionById(initial.id);
+        if (!isMountedRef.current || pollRunIdRef.current !== runId) return;
+        setResult(current);
+        attempts++;
+      }
+
+      if (
+        isInProgressVerdict(current?.verdict) &&
+        isMountedRef.current &&
+        pollRunIdRef.current === runId
+      ) {
+        setResult({
+          ...current,
+          verdict: 'FAILED',
+          errorMessage: 'Judging timed out while waiting for a result. Please check again shortly.',
+        });
+      }
     } catch (err) {
+      if (!isMountedRef.current || pollRunIdRef.current !== runId) return;
       setResult({
         verdict: 'CE',
         error: err.response?.data?.message || err.response?.data || 'Submission failed',
       });
       console.error(err);
     } finally {
-      setSubmitting(false);
+      if (isMountedRef.current && pollRunIdRef.current === runId) {
+        setSubmitting(false);
+      }
     }
   };
 

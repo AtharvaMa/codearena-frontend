@@ -10,4 +10,9 @@ export const submissionService = {
     });
     return response.data;
   },
+
+  async getSubmissionById(id) {
+    const response = await api.get(`/submissions/${id}`);
+    return response.data;
+  },
 };
